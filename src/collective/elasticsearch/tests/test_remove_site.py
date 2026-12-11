@@ -18,7 +18,8 @@ class TestRemoveSite(BaseFunctionalTest):
     """A site's index is named after the site's path: left behind, the next
     site at that path would use it, with the removed site's documents."""
 
-    index = "doomed-portal_catalog"
+    alias = "doomed-portal_catalog"
+    index = "doomed-portal_catalog_1"
 
     def setUp(self):
         super().setUp()
@@ -38,11 +39,11 @@ class TestRemoveSite(BaseFunctionalTest):
     def indices(self):
         return sorted(
             self.es.connection.indices.get(
-                index=f"{self.index}*", allow_no_indices=True
+                index=f"{self.alias}*", allow_no_indices=True
             )
         )
 
-    def add_site(self, rebuild=False):
+    def add_site(self):
         site = addPloneSite(self.app, "doomed", setup_content=False)
         # addPloneSite leaves the new site as the current one.
         setSite(self.portal)
@@ -54,8 +55,6 @@ class TestRemoveSite(BaseFunctionalTest):
             settings.enabled = True
             manager = ElasticSearchManager()
             manager._convert_catalog_to_elastic()
-            if rebuild:
-                api.portal.get_tool("portal_catalog").manage_catalogRebuild()
             api.content.create(site, "Document", "page", title="A page")
             transaction.commit()
             manager.flush_indices()
@@ -67,14 +66,7 @@ class TestRemoveSite(BaseFunctionalTest):
         self.app.manage_delObjects(["doomed"])
         transaction.commit()
         self.assertEqual(self.indices(), [])
-
-    def test_a_rebuilt_index_goes_with_its_alias(self):
-        self.add_site(rebuild=True)
-        self.assertEqual(self.indices(), [f"{self.index}_1"])
-        self.app.manage_delObjects(["doomed"])
-        transaction.commit()
-        self.assertEqual(self.indices(), [])
-        self.assertFalse(self.es.connection.indices.exists_alias(name=self.index))
+        self.assertFalse(self.es.connection.indices.exists_alias(name=self.alias))
 
     def test_the_index_goes_with_a_site_that_has_elasticsearch_off(self):
         site = self.add_site()

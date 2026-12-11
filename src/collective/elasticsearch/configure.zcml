@@ -40,4 +40,10 @@
       name="elasticsearch"
       />
 
+  <subscriber
+      for="Products.CMFPlone.interfaces.IPloneSiteRoot
+           OFS.interfaces.IObjectWillBeRemovedEvent"
+      handler=".removal.delete_site_index"
+      />
+
 </configure>
