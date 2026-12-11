@@ -2,6 +2,8 @@
 
 ## 6.0.0 (unreleased)
 
+- Delete a site's index when the site is removed (once that is committed). The index is named after the site's path, so a site added at the same path later used it, with the removed site's documents. An index named by hand is left, as other sites may use it @djay
+
 - Apply search highlighting to records that only live in elasticsearch. The hit was shadowed by the fetched record, so the highlight was silently dropped for those brains, and `ElasticSearchBrain` did not support item assignment at all @maethu
 
 - Let `has_key` and `in` on an elasticsearch only brain report the metadata columns declared by the catalog, like a real catalog brain does, instead of only the keys stored in the elasticsearch document @maethu
