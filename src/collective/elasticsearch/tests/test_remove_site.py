@@ -8,6 +8,7 @@ from plone.app.testing import login
 from plone.app.testing import logout
 from plone.app.testing import SITE_OWNER_NAME
 from Products.CMFPlone.factory import addPloneSite
+from zope.component.hooks import setSite
 from zope.component.hooks import site as current_site
 
 import transaction
@@ -43,7 +44,10 @@ class TestRemoveSite(BaseFunctionalTest):
 
     def add_site(self, rebuild=False):
         site = addPloneSite(self.app, "doomed", setup_content=False)
+        # addPloneSite leaves the new site as the current one.
+        setSite(self.portal)
         with current_site(site):
+            applyProfile(site, "plone.app.contenttypes:default")
             applyProfile(site, "collective.elasticsearch:default")
             settings = utils.get_settings()
             settings.sniffer_timeout = 0.0
