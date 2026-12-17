@@ -1,6 +1,7 @@
 from collective.elasticsearch.testing import ElasticSearch_FUNCTIONAL_TESTING
 from collective.elasticsearch.testing import ElasticSearch_REDIS_TESTING
 from collective.elasticsearch.tests import BaseFunctionalTest
+from collective.elasticsearch.utils import get_settings
 from collective.elasticsearch.utils import getESOnlyIndexes
 from collective.elasticsearch.utils import getUID
 from parameterized import parameterized_class
@@ -93,6 +94,23 @@ class TestQueueProcessor(BaseFunctionalTest):
         obj.reindexObject()
         processQueue()
         self.assertIn(obj.UID(), processor.actions.index)
+
+    def test_es_only_index_does_not_acquire_value_from_parent(self):
+        get_settings().es_only_indexes = getESOnlyIndexes() | {"search_words"}
+        processor = self.get_processor()
+        folder = api.content.create(self.portal, "Folder", "folder1", title="Folder")
+        folder.search_words = ["lorem", "ipsum"]
+        document = api.content.create(folder, "Document", "doc1", title="Document")
+
+        self.assertEqual(
+            ["lorem", "ipsum"],
+            processor.get_data_for_es(getUID(folder))["search_words"],
+            "The folder must index its own search_words",
+        )
+        self.assertIsNone(
+            processor.get_data_for_es(getUID(document))["search_words"],
+            "The document must not index search_words acquired from its folder",
+        )
 
 
 @parameterized_class(

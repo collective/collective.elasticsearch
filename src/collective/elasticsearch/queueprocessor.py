@@ -285,7 +285,7 @@ class IndexProcessor:
                 if indexer:
                     value = indexer()
                 else:
-                    attr = getattr(obj, index_name, None)
+                    attr = getattr(wrapped_object, index_name, None)
                     value = attr() if callable(attr) else attr
             # Use str, if bytes value
             value = (
