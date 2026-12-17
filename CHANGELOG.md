@@ -2,6 +2,8 @@
 
 ## 6.0.0 (unreleased)
 
+- Do not index values an object only acquires from a parent for indexes in `es_only_indexes`. Without an indexer adapter, the value is now read through the `IIndexableObject` wrapper like for catalog indexes, so contained objects no longer get their parent's value indexed. Register a named `IIndexer` if a field should be inherited @maethu
+
 - Apply search highlighting to records that only live in elasticsearch. The hit was shadowed by the fetched record, so the highlight was silently dropped for those brains, and `ElasticSearchBrain` did not support item assignment at all @maethu
 
 - Let `has_key` and `in` on an elasticsearch only brain report the metadata columns declared by the catalog, like a real catalog brain does, instead of only the keys stored in the elasticsearch document @maethu
