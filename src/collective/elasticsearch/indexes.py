@@ -268,6 +268,7 @@ class EExtendedPathIndex(BaseIndex):
         return data[name]["path"]
 
     def get_query(self, name, value):
+        not_paths = []
         if isinstance(value, str) or isinstance(value, list):
             paths = value
             depth = -1
@@ -278,10 +279,22 @@ class EExtendedPathIndex(BaseIndex):
             paths = value.get("query")
             navtree = value.get("navtree", False)
             navtree_start = value.get("navtree_start", 0)
+            not_paths = value.get("not") or []
         if not paths:
-            return None
-        if isinstance(paths, str):
+            paths = []
+        elif isinstance(paths, str):
             paths = [paths]
+        if isinstance(not_paths, str):
+            not_paths = [not_paths]
+        # A bare prefix on "/plone/news" would also exclude the sibling
+        # "/plone/news-archive", so match the path itself and its children.
+        excluded = []
+        for path in filter(None, not_paths):
+            path = path.rstrip("/")
+            excluded.append({"term": {f"{name}.path": path}})
+            excluded.append({"prefix": {f"{name}.path": f"{path}/"}})
+        if not paths and not excluded:
+            return None
         andfilters = []
         for path in paths:
             spath = path.split("/")
@@ -308,7 +321,9 @@ class EExtendedPathIndex(BaseIndex):
                 filters.append({"range": {f"{name}.depth": {"lte": end}}})
             andfilters.append({"bool": {"must": filters}})
         if len(andfilters) > 1:
-            return {"bool": {"should": andfilters}}
+            andfilters = [{"bool": {"should": andfilters}}]
+        if excluded:
+            return {"bool": {"filter": andfilters, "must_not": excluded}}
         return andfilters[0]
 
 

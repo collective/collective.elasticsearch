@@ -230,6 +230,82 @@ class TestSearch(BaseFunctionalTest):
         {"layer": ElasticSearch_REDIS_TESTING},
     ]
 )
+class TestSearchPathNot(BaseFunctionalTest):
+    def setUp(self):
+        super().setUp()
+        news = api.content.create(
+            self.portal, "Folder", "news", title="New Content News"
+        )
+        api.content.create(news, "Document", "report", title="New Content Report")
+        api.content.create(
+            self.portal, "Folder", "news-archive", title="New Content News Archive"
+        )
+        sport = api.content.create(
+            self.portal, "Folder", "sport", title="New Content Sport"
+        )
+        api.content.create(sport, "Document", "schedule", title="New Content Schedule")
+        api.content.create(
+            self.portal, "Document", "welcome", title="New Content Welcome"
+        )
+        self.commit(wait=1)
+
+    def search_paths(self, path):
+        results = self.search({"path": path, "SearchableText": "new content"})
+        return sorted(brain.getPath() for brain in results)
+
+    @parameterized.expand(
+        [
+            ("single_path", {"query": "/plone", "not": "/plone/news"}),
+            ("without_query", {"not": "/plone/news"}),
+            ("with_depth", {"query": "/plone", "depth": 2, "not": "/plone/news"}),
+            ("trailing_slash", {"query": "/plone", "not": "/plone/news/"}),
+        ]
+    )
+    def test_path_not_excludes_subtree_but_keeps_sibling_with_same_prefix(
+        self, _name, path
+    ):
+        self.assertEqual(
+            self.search_paths(path),
+            [
+                "/plone/news-archive",
+                "/plone/sport",
+                "/plone/sport/schedule",
+                "/plone/welcome",
+            ],
+            f"path {path!r} must drop /plone/news and its children "
+            "but keep /plone/news-archive",
+        )
+
+    def test_path_not_with_list_excludes_every_listed_subtree(self):
+        path = {"query": "/plone", "not": ["/plone/news", "/plone/sport"]}
+        self.assertEqual(
+            self.search_paths(path),
+            ["/plone/news-archive", "/plone/welcome"],
+            "path.not with a list must drop the subtrees of all listed paths",
+        )
+
+    def test_path_not_with_empty_value_excludes_nothing(self):
+        for empty_not in ("", [""]):
+            self.assertEqual(
+                self.search_paths({"query": "/plone", "not": empty_not}),
+                [
+                    "/plone/news",
+                    "/plone/news-archive",
+                    "/plone/news/report",
+                    "/plone/sport",
+                    "/plone/sport/schedule",
+                    "/plone/welcome",
+                ],
+                f"path.not {empty_not!r} must not exclude anything",
+            )
+
+
+@parameterized_class(
+    [
+        {"layer": ElasticSearch_FUNCTIONAL_TESTING},
+        {"layer": ElasticSearch_REDIS_TESTING},
+    ]
+)
 class TestBrains(BaseFunctionalTest):
     def setUp(self):
         super().setUp()
