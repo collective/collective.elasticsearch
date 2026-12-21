@@ -2,6 +2,8 @@
 
 ## 6.0.0 (unreleased)
 
+- Support `not` in path queries, e.g. `path={"query": "/plone", "not": "/plone/news"}`. The path index silently dropped the option, so the excluded subtree was still returned. An excluded path drops the item itself and everything below it, but keeps siblings that share its prefix, such as `/plone/news-archive` @maethu
+
 - Do not index values an object only acquires from a parent for indexes in `es_only_indexes`. Without an indexer adapter, the value is now read through the `IIndexableObject` wrapper like for catalog indexes, so contained objects no longer get their parent's value indexed. Register a named `IIndexer` if a field should be inherited @maethu
 
 - Apply search highlighting to records that only live in elasticsearch. The hit was shadowed by the fetched record, so the highlight was silently dropped for those brains, and `ElasticSearchBrain` did not support item assignment at all @maethu
