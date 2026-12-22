@@ -267,6 +267,19 @@ class EExtendedPathIndex(BaseIndex):
     def extract(self, name, data):
         return data[name]["path"]
 
+    def _subtree_query(self, name, path):
+        # A bare prefix on "/plone/news" would also match the sibling
+        # "/plone/news-archive", so match the path itself and its children.
+        path = path.rstrip("/")
+        return {
+            "bool": {
+                "should": [
+                    {"term": {f"{name}.path": path}},
+                    {"prefix": {f"{name}.path": f"{path}/"}},
+                ]
+            }
+        }
+
     def get_query(self, name, value):
         not_paths = []
         if isinstance(value, str) or isinstance(value, list):
@@ -286,13 +299,7 @@ class EExtendedPathIndex(BaseIndex):
             paths = [paths]
         if isinstance(not_paths, str):
             not_paths = [not_paths]
-        # A bare prefix on "/plone/news" would also exclude the sibling
-        # "/plone/news-archive", so match the path itself and its children.
-        excluded = []
-        for path in filter(None, not_paths):
-            path = path.rstrip("/")
-            excluded.append({"term": {f"{name}.path": path}})
-            excluded.append({"prefix": {f"{name}.path": f"{path}/"}})
+        excluded = [self._subtree_query(name, path) for path in filter(None, not_paths)]
         if not paths and not excluded:
             return None
         andfilters = []
@@ -314,7 +321,7 @@ class EExtendedPathIndex(BaseIndex):
                 )
                 continue
             filters = [
-                {"prefix": {f"{name}.path": path}},
+                self._subtree_query(name, path),
                 {"range": {f"{name}.depth": {gtcompare: start}}},
             ]
             if depth != -1:

@@ -230,15 +230,18 @@ class TestSearch(BaseFunctionalTest):
         {"layer": ElasticSearch_REDIS_TESTING},
     ]
 )
-class TestSearchPathNot(BaseFunctionalTest):
+class TestSearchPathSubtree(BaseFunctionalTest):
     def setUp(self):
         super().setUp()
         news = api.content.create(
             self.portal, "Folder", "news", title="New Content News"
         )
         api.content.create(news, "Document", "report", title="New Content Report")
-        api.content.create(
+        news_archive = api.content.create(
             self.portal, "Folder", "news-archive", title="New Content News Archive"
+        )
+        api.content.create(
+            news_archive, "Document", "old-report", title="New Content Old Report"
         )
         sport = api.content.create(
             self.portal, "Folder", "sport", title="New Content Sport"
@@ -268,19 +271,24 @@ class TestSearchPathNot(BaseFunctionalTest):
             self.search_paths(path),
             [
                 "/plone/news-archive",
+                "/plone/news-archive/old-report",
                 "/plone/sport",
                 "/plone/sport/schedule",
                 "/plone/welcome",
             ],
             f"path {path!r} must drop /plone/news and its children "
-            "but keep /plone/news-archive",
+            "but keep /plone/news-archive and its children",
         )
 
     def test_path_not_with_list_excludes_every_listed_subtree(self):
         path = {"query": "/plone", "not": ["/plone/news", "/plone/sport"]}
         self.assertEqual(
             self.search_paths(path),
-            ["/plone/news-archive", "/plone/welcome"],
+            [
+                "/plone/news-archive",
+                "/plone/news-archive/old-report",
+                "/plone/welcome",
+            ],
             "path.not with a list must drop the subtrees of all listed paths",
         )
 
@@ -291,6 +299,7 @@ class TestSearchPathNot(BaseFunctionalTest):
                 [
                     "/plone/news",
                     "/plone/news-archive",
+                    "/plone/news-archive/old-report",
                     "/plone/news/report",
                     "/plone/sport",
                     "/plone/sport/schedule",
@@ -298,6 +307,47 @@ class TestSearchPathNot(BaseFunctionalTest):
                 ],
                 f"path.not {empty_not!r} must not exclude anything",
             )
+
+    @parameterized.expand(
+        [
+            ("string", "/plone/news"),
+            ("query", {"query": "/plone/news"}),
+        ]
+    )
+    def test_path_query_returns_subtree_without_sibling_sharing_the_prefix(
+        self, _name, path
+    ):
+        self.assertEqual(
+            self.search_paths(path),
+            ["/plone/news", "/plone/news/report"],
+            f"path {path!r} must return /plone/news and its children "
+            "but not /plone/news-archive or its children",
+        )
+
+    def test_path_query_with_depth_one_returns_children_without_sibling_children(
+        self,
+    ):
+        path = {"query": "/plone/news", "depth": 1}
+        self.assertEqual(
+            self.search_paths(path),
+            ["/plone/news/report"],
+            f"path {path!r} must return the children of /plone/news "
+            "but not the children of /plone/news-archive",
+        )
+
+    def test_path_query_with_list_returns_listed_subtrees_without_sibling(self):
+        path = ["/plone/news", "/plone/sport"]
+        self.assertEqual(
+            self.search_paths(path),
+            [
+                "/plone/news",
+                "/plone/news/report",
+                "/plone/sport",
+                "/plone/sport/schedule",
+            ],
+            f"path {path!r} must return both subtrees "
+            "but not /plone/news-archive or its children",
+        )
 
 
 @parameterized_class(
